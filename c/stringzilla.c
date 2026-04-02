@@ -347,7 +347,7 @@ SZ_DYNAMIC void sz_dispatch_table_init(void) {
 
 SZ_DYNAMIC void sz_dispatch_table_update(sz_capability_t caps) { sz_dispatch_table_update_implementation_(caps); }
 
-#if SZ_SHARED
+#if SZ_LIB
 
 #if defined(_MSC_VER)
 /*
@@ -364,6 +364,7 @@ SZ_DYNAMIC void sz_dispatch_table_update(sz_capability_t caps) { sz_dispatch_tab
 #pragma section(".CRT$XCS", read)
 __declspec(allocate(".CRT$XCS")) void (*sz_dispatch_table_init_)() = sz_dispatch_table_init;
 
+#if SZ_SHARED
 /*  Called either from CRT code or out own `_DLLMainCRTStartup`, when a DLL is loaded. */
 BOOL WINAPI DllMain(HINSTANCE hints, DWORD forward_reason, LPVOID lp) {
     switch (forward_reason) {
@@ -384,12 +385,13 @@ BOOL WINAPI _DllMainCRTStartup(HINSTANCE hints, DWORD forward_reason, LPVOID lp)
     return TRUE;
 }
 #endif
+#endif // SZ_SHARED
 
 #else
 __attribute__((constructor)) static void sz_dispatch_table_init_on_gcc_or_clang(void) { sz_dispatch_table_init(); }
 #endif
 
-#endif // SZ_SHARED
+#endif // SZ_LIB
 
 SZ_DYNAMIC int sz_dynamic_dispatch(void) { return 1; }
 SZ_DYNAMIC int sz_version_major(void) { return STRINGZILLA_H_VERSION_MAJOR; }

@@ -38,6 +38,16 @@
 #endif
 #endif
 
+/**
+ *  @brief  When set to 1, this is a library build.
+ */
+#if !defined(SZ_LIB)
+#if defined(SZ_DYNAMIC_DISPATCH)
+#define SZ_LIB SZ_DYNAMIC_DISPATCH
+#else
+#define SZ_LIB (0)
+#endif
+#endif
 
 /**
  *  @brief  When set to 1, the library export symbols for shared library builds.
@@ -172,6 +182,7 @@
 #define SZ_C_INLINE inline static
 #endif
 
+#if SZ_LIB
 #if SZ_SHARED
 #if defined(_WIN32) || defined(__CYGWIN__)
 #define SZ_DYNAMIC __declspec(dllexport)
@@ -185,11 +196,17 @@
 #define SZ_INTERNAL __attribute__((always_inline)) SZ_C_INLINE
 #endif // _WIN32 || __CYGWIN__
 #else
-#define SZ_DYNAMIC SZ_C_INLINE
+#define SZ_DYNAMIC
 #define SZ_EXTERNAL extern
 #define SZ_PUBLIC SZ_C_INLINE
 #define SZ_INTERNAL SZ_C_INLINE
 #endif // SZ_SHARED
+#else
+#define SZ_DYNAMIC SZ_C_INLINE
+#define SZ_EXTERNAL extern
+#define SZ_PUBLIC SZ_C_INLINE
+#define SZ_INTERNAL SZ_C_INLINE
+#endif // SZ_LIB
 
 /**
  *  @brief  Disables stack protection for performance-critical functions.

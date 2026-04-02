@@ -614,6 +614,7 @@ add_library(${PROJECT_NAME}::stringzilla_header ALIAS stringzilla_header)
 target_include_directories(
     stringzilla_header INTERFACE $<BUILD_INTERFACE:${STRINGZILLA_INCLUDE_BUILD_DIR}> $<INSTALL_INTERFACE:include>
 )
+target_compile_definitions(stringzilla_header INTERFACE "SZ_LIB=0")
 
 # Helper function used for `stringzilla_static`, `stringzilla_shared` and `stringzilla_bare` targets
 function (define_stringzilla_lib target type)
@@ -643,6 +644,8 @@ function (define_stringzilla_lib target type)
     else ()
         set_compiler_flags(${target} "" "" "${CMAKE_CXX_COMPILER_ID}")
     endif ()
+
+    target_compile_definitions(${target} PRIVATE "SZ_LIB=1")
 
     if(${type} STREQUAL "SHARED")
         target_compile_definitions(${target} PRIVATE "SZ_SHARED=1")
@@ -719,6 +722,7 @@ function (define_stringzillas_lib target type source_file backend_flags)
 
     target_include_directories(${target} PUBLIC include)
     target_include_directories(${target} PRIVATE fork_union/include)
+    target_compile_definitions(${target} PRIVATE "SZ_LIB=1")
     target_compile_definitions(${target} PRIVATE "SZ_DYNAMIC_DISPATCH=1")
     target_compile_definitions(${target} PRIVATE "SZ_AVOID_LIBC=0")
     # Only define SZ_DEBUG=0 in Release builds; Debug builds inherit from types.h
