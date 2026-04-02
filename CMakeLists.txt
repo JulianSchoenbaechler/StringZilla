@@ -3,8 +3,10 @@
 # This file defines several library build & installation targets:
 #
 # * stringzilla_header: A header-only library with the StringZilla C and C++ headers.
+# * stringzilla_static: A static library with the StringZilla C and C++ headers and dynamic SIMD dispatch.
 # * stringzilla_shared: A shared library with the StringZilla C and C++ headers and dynamic SIMD dispatch.
 # * stringzilla_bare: A shared library with the StringZilla headers, but without linking the standard C library.
+# * stringzillas_cpus_static: A static library with the StringZillas parallel algorithms for multi-threaded CPUs.
 # * stringzillas_cpus_shared: A shared library with the StringZillas parallel algorithms for multi-threaded CPUs.
 # * stringzillas_cuda_shared: A shared library with the StringZillas parallel algorithms for CUDA-capable GPUs.
 # * stringzillas_rocm_shared: A shared library with the StringZillas parallel algorithms for ROCm-capable GPUs.
@@ -130,7 +132,9 @@ option(STRINGZILLA_INSTALL "Install CMake targets" OFF)
 option(STRINGZILLA_BUILD_TEST "Compile a native unit test in C++" ${STRINGZILLA_IS_MAIN_PROJECT})
 option(STRINGZILLA_BUILD_BENCHMARK "Compile a native benchmark in C++" ${STRINGZILLA_IS_MAIN_PROJECT})
 option(STRINGZILLA_BUILD_SHARED "Compile a dynamic library" ${STRINGZILLA_IS_MAIN_PROJECT})
+option(STRINGZILLA_BUILD_STATIC "Compile a static library" ${STRINGZILLA_IS_MAIN_PROJECT})
 option(STRINGZILLAS_BUILD_SHARED "Compile dynamic parallel libraries" ${STRINGZILLA_IS_MAIN_PROJECT})
+option(STRINGZILLAS_BUILD_STATIC "Compile static parallel libraries" ${STRINGZILLA_IS_MAIN_PROJECT})
 option(STRINGZILLA_BUILD_CUDA "Build CUDA-accelerated targets" ${STRINGZILLA_CAN_BUILD_CUDA})
 option(STRINGZILLA_USE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer in Debug builds" ON)
 set(STRINGZILLA_TARGET_ARCH
@@ -611,9 +615,9 @@ target_include_directories(
     stringzilla_header INTERFACE $<BUILD_INTERFACE:${STRINGZILLA_INCLUDE_BUILD_DIR}> $<INSTALL_INTERFACE:include>
 )
 
-# Helper function used for `stringzilla_shared` and `stringzilla_bare` targets
-function (define_stringzilla_shared target)
-    add_library(${target} SHARED c/stringzilla.c)
+# Helper function used for `stringzilla_static`, `stringzilla_shared` and `stringzilla_bare` targets
+function (define_stringzilla_lib target type)
+    add_library(${target} ${type} c/stringzilla.c)
     add_library(${PROJECT_NAME}::${target} ALIAS ${target})
 
     set_target_properties(
@@ -640,6 +644,12 @@ function (define_stringzilla_shared target)
         set_compiler_flags(${target} "" "" "${CMAKE_CXX_COMPILER_ID}")
     endif ()
 
+    if(${type} STREQUAL "SHARED")
+        target_compile_definitions(${target} PRIVATE "SZ_SHARED=1")
+    else()
+        target_compile_definitions(${target} PRIVATE "SZ_SHARED=0")
+    endif()
+
     # Set architecture-specific SIMD flags using shared helper function
     set_architecture_simd_definitions(${target})
 
@@ -647,7 +657,7 @@ endfunction ()
 
 if (STRINGZILLA_BUILD_SHARED)
 
-    define_stringzilla_shared(stringzilla_shared)
+    define_stringzilla_lib(stringzilla_shared SHARED)
     target_compile_definitions(stringzilla_shared PRIVATE "SZ_AVOID_LIBC=0")
     target_compile_definitions(stringzilla_shared PRIVATE "SZ_OVERRIDE_LIBC=1")
     target_include_directories(stringzilla_shared PUBLIC include)
@@ -666,7 +676,7 @@ if (STRINGZILLA_BUILD_SHARED)
     # Try compiling a version without linking the LibC ! This is only for Linux/MSVC, as on modern Arm-based MacOS machines !
     # We can't legally access Arm's "feature registers" without `sysctl` or `sysctlbyname`.
     if (NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
-        define_stringzilla_shared(stringzilla_bare)
+        define_stringzilla_lib(stringzilla_bare SHARED)
         target_compile_definitions(stringzilla_bare PRIVATE "SZ_AVOID_LIBC=1")
         target_compile_definitions(stringzilla_bare PRIVATE "SZ_OVERRIDE_LIBC=1")
         target_include_directories(stringzilla_bare PUBLIC include)
@@ -686,10 +696,18 @@ if (STRINGZILLA_BUILD_SHARED)
     endif ()
 endif ()
 
+if (STRINGZILLA_BUILD_STATIC)
+
+    define_stringzilla_lib(stringzilla_static STATIC)
+    target_compile_definitions(stringzilla_static PRIVATE "SZ_AVOID_LIBC=0")
+    target_compile_definitions(stringzilla_static PRIVATE "SZ_OVERRIDE_LIBC=1")
+    target_include_directories(stringzilla_static PUBLIC include)
+endif ()
+
 # Helper function used for `stringzillas_cpus_shared`, `stringzillas_cuda_shared`, and `stringzillas_rocm_shared`
 # targets
-function (define_stringzillas_shared target source_file backend_flags)
-    add_library(${target} SHARED ${source_file})
+function (define_stringzillas_lib target type source_file backend_flags)
+    add_library(${target} ${type} ${source_file})
     add_library(${PROJECT_NAME}::${target} ALIAS ${target})
 
     set_target_properties(
@@ -713,6 +731,12 @@ function (define_stringzillas_shared target source_file backend_flags)
         target_compile_definitions(${target} PRIVATE ${flag})
     endforeach ()
 
+    if(${type} STREQUAL "SHARED")
+        target_compile_definitions(${target} PRIVATE "SZ_SHARED=1")
+    else()
+        target_compile_definitions(${target} PRIVATE "SZ_SHARED=0")
+    endif()
+
     # Use C++20 for StringZillas
     set_target_properties(${target} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 
@@ -728,7 +752,7 @@ function (define_stringzillas_shared target source_file backend_flags)
     find_package(Threads REQUIRED)
     target_link_libraries(${target} PRIVATE Threads::Threads)
 
-    # Platform-specific runtime libraries (similar to define_stringzilla_shared)
+    # Platform-specific runtime libraries (similar to define_stringzilla_lib)
     if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
         target_link_libraries(${target} PRIVATE msvcrt.lib vcruntime.lib ucrt.lib)
     endif ()
@@ -738,7 +762,7 @@ endfunction ()
 if (STRINGZILLAS_BUILD_SHARED)
 
     # Define StringZillas CPU shared library
-    define_stringzillas_shared(stringzillas_cpus_shared c/stringzillas.cpp "SZ_USE_CUDA=0;SZ_USE_ROCM=0")
+    define_stringzillas_lib(stringzillas_cpus_shared SHARED c/stringzillas.cpp "SZ_USE_CUDA=0;SZ_USE_ROCM=0")
 
     # Set compiler flags for C++ target
     if (SZ_IS_64BIT_X86_)
@@ -748,19 +772,43 @@ if (STRINGZILLAS_BUILD_SHARED)
             set_compiler_flags(stringzillas_cpus_shared "" "ivybridge" "${CMAKE_CXX_COMPILER_ID}")
         endif ()
     elseif (SZ_IS_64BIT_ARM_)
-		if (MSVC)
+        if (MSVC)
             set_compiler_flags(stringzillas_cpus_shared "" "armv8.0" "${CMAKE_CXX_COMPILER_ID}")
-		else ()
+        else ()
             set_compiler_flags(stringzillas_cpus_shared "" "armv8-a" "${CMAKE_CXX_COMPILER_ID}")
-		endif ()
+        endif ()
     else ()
         set_compiler_flags(stringzillas_cpus_shared "" "" "${CMAKE_CXX_COMPILER_ID}")
+    endif ()
+
+endif ()
+
+if (STRINGZILLAS_BUILD_STATIC)
+
+    # Define StringZillas CPU static library
+    define_stringzillas_lib(stringzillas_cpus_static STATIC c/stringzillas.cpp "SZ_USE_CUDA=0;SZ_USE_ROCM=0")
+
+    # Set compiler flags for C++ target
+    if (SZ_IS_64BIT_X86_)
+        if (MSVC)
+            set_compiler_flags(stringzillas_cpus_static "" "SSE2" "${CMAKE_CXX_COMPILER_ID}")
+        else ()
+            set_compiler_flags(stringzillas_cpus_static "" "ivybridge" "${CMAKE_CXX_COMPILER_ID}")
+        endif ()
+    elseif (SZ_IS_64BIT_ARM_)
+        if (MSVC)
+            set_compiler_flags(stringzillas_cpus_static "" "armv8.0" "${CMAKE_CXX_COMPILER_ID}")
+        else ()
+            set_compiler_flags(stringzillas_cpus_static "" "armv8-a" "${CMAKE_CXX_COMPILER_ID}")
+        endif ()
+    else ()
+        set_compiler_flags(stringzillas_cpus_static "" "" "${CMAKE_CXX_COMPILER_ID}")
     endif ()
 endif ()
 
 # Define StringZillas CUDA shared library (only if CUDA is available)
 if (STRINGZILLA_BUILD_SHARED AND STRINGZILLA_BUILD_CUDA)
-    define_stringzillas_shared(stringzillas_cuda_shared c/stringzillas.cu "SZ_USE_CUDA=1;SZ_USE_ROCM=0")
+    define_stringzillas_lib(stringzillas_cuda_shared SHARED c/stringzillas.cu "SZ_USE_CUDA=1;SZ_USE_ROCM=0")
 
     # Link CUDA libraries
     target_link_libraries(stringzillas_cuda_shared PRIVATE CUDA::cudart)
@@ -786,18 +834,18 @@ if (STRINGZILLA_BUILD_SHARED AND STRINGZILLA_BUILD_CUDA)
             set_compiler_flags(stringzillas_cuda_shared "" "ivybridge" "${CMAKE_CUDA_COMPILER_ID}")
         endif ()
     elseif (SZ_IS_64BIT_ARM_)
-		if (MSVC)
+        if (MSVC)
             set_compiler_flags(stringzillas_cuda_shared "" "armv8.0" "${CMAKE_CUDA_COMPILER_ID}")
-		else ()
+        else ()
             set_compiler_flags(stringzillas_cuda_shared "" "armv8-a" "${CMAKE_CUDA_COMPILER_ID}")
-		endif ()
+        endif ()
     else ()
         set_compiler_flags(stringzillas_cuda_shared "" "" "${CMAKE_CUDA_COMPILER_ID}")
     endif ()
 endif ()
 
 # TODO: Define StringZillas ROCm shared library when ROCm support is added if (ENABLE_ROCM)
-# define_stringzillas_shared(stringzillas_rocm_shared "SZ_USE_CUDA=0;SZ_USE_ROCM=1") endif ()
+# define_stringzillas_lib(stringzillas_rocm_shared SHARED "SZ_USE_CUDA=0;SZ_USE_ROCM=1") endif ()
 
 if (STRINGZILLA_INSTALL)
     if (TARGET stringzilla_header)
