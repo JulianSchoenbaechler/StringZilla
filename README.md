@@ -1,3 +1,10 @@
+> [!IMPORTANT]
+> This repository is a fork of the amazing [StringZilla](https://github.com/ashvardanian/StringZilla) library by [Ash Vardanian](https://github.com/ashvardanian).
+> 
+> All this fork does, is altering the C/C++ build configuration in `CMakeLists.txt` and some of the headers for building _StringZilla_ as a static library.
+> See the **`fork/static-lib`** branch for the changes made to the repository.
+
+
 # StringZilla 🦖
 
 ![StringZilla banner](https://github.com/ashvardanian/ashvardanian/blob/master/repositories/StringZilla-v4.jpg?raw=true)
