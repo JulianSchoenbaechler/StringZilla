@@ -38,6 +38,18 @@
 #endif
 #endif
 
+
+/**
+ *  @brief  When set to 1, the library export symbols for shared library builds.
+ */
+#if !defined(SZ_SHARED)
+#if defined(SZ_DYNAMIC_DISPATCH)
+#define SZ_SHARED SZ_DYNAMIC_DISPATCH
+#else
+#define SZ_SHARED (0)
+#endif
+#endif
+
 /**
  *  @brief  When set to 1, the library will include the following LibC headers: <stddef.h> and <stdint.h>.
  *          In debug builds (SZ_DEBUG=1), the library will also include <stdio.h> and <stdlib.h>.
@@ -160,7 +172,7 @@
 #define SZ_C_INLINE inline static
 #endif
 
-#if SZ_DYNAMIC_DISPATCH
+#if SZ_SHARED
 #if defined(_WIN32) || defined(__CYGWIN__)
 #define SZ_DYNAMIC __declspec(dllexport)
 #define SZ_EXTERNAL __declspec(dllimport)
@@ -177,7 +189,7 @@
 #define SZ_EXTERNAL extern
 #define SZ_PUBLIC SZ_C_INLINE
 #define SZ_INTERNAL SZ_C_INLINE
-#endif // SZ_DYNAMIC_DISPATCH
+#endif // SZ_SHARED
 
 /**
  *  @brief  Disables stack protection for performance-critical functions.

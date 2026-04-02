@@ -39,6 +39,7 @@
  *  Consider overriding the following macros to customize the library:
  *
  *  - `SZ_DEBUG=0` - whether to enable debug assertions and logging.
+ *  - `SZ_SHARED=0` - whether symbols are exported for shared library builds.
  *  - `SZ_AVOID_LIBC=0` - whether to avoid including the standard C library headers.
  *  - `SZ_DYNAMIC_DISPATCH=0` - whether to use runtime dispatching of the most advanced SIMD backend.
  *  - `SZ_USE_MISALIGNED_LOADS=0` - whether to use misaligned loads on platforms that support them.

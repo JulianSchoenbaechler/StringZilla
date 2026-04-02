@@ -347,6 +347,8 @@ SZ_DYNAMIC void sz_dispatch_table_init(void) {
 
 SZ_DYNAMIC void sz_dispatch_table_update(sz_capability_t caps) { sz_dispatch_table_update_implementation_(caps); }
 
+#if SZ_SHARED
+
 #if defined(_MSC_VER)
 /*
  *  Makes sure the `sz_dispatch_table_init` function is called at startup, from either an executable or when loading
@@ -386,6 +388,8 @@ BOOL WINAPI _DllMainCRTStartup(HINSTANCE hints, DWORD forward_reason, LPVOID lp)
 #else
 __attribute__((constructor)) static void sz_dispatch_table_init_on_gcc_or_clang(void) { sz_dispatch_table_init(); }
 #endif
+
+#endif // SZ_SHARED
 
 SZ_DYNAMIC int sz_dynamic_dispatch(void) { return 1; }
 SZ_DYNAMIC int sz_version_major(void) { return STRINGZILLA_H_VERSION_MAJOR; }
